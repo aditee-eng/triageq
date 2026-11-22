@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TriageQ · Live queue</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --ink: #1b1f27; --muted: #5b6472; --line: #dfe3ea;
+    --accent: #1f5fd1; --accent-ink: #ffffff; --danger: #b3261e;
+    --esi1: #b3261e; --esi2: #b45309; --esi3: #a16207; --esi4: #15803d; --esi5: #475569;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151a; --card: #1a1f27; --ink: #e8ebf0; --muted: #9aa4b2; --line: #2b323d;
+      --accent: #6ea0ff; --accent-ink: #0b1220; --danger: #ff8a80;
+      --esi1: #c93a30; --esi2: #c2620d; --esi3: #a87408; --esi4: #1c8a47; --esi5: #5a6678;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between;
+           padding: 14px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 18px; margin: 0; letter-spacing: .2px; }
+  h1 span { color: var(--muted); font-weight: 400; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 14px; }
+  .spacer { flex: 1; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  select, input, textarea { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .status.live .dot { background: #1c8a47; }
+  .status.reconnecting .dot { background: var(--esi2); }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+  .stat { padding: 10px 14px; min-width: 110px; }
+  .stat b { display: block; font-size: 22px; line-height: 1.1; }
+  .stat small { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  tr:last-child td { border-bottom: 0; }
+  .pos { width: 44px; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .badge { display: inline-block; min-width: 54px; text-align: center; color: #fff; font-weight: 700;
+           border-radius: 6px; padding: 3px 8px; font-size: 13px; }
+  .e1 { background: var(--esi1); } .e2 { background: var(--esi2); } .e3 { background: var(--esi3); }
+  .e4 { background: var(--esi4); } .e5 { background: var(--esi5); }
+  .sub { color: var(--muted); font-size: 13px; }
+  .why { color: var(--muted); font-size: 13px; max-width: 360px; }
+  .long { font-weight: 700; color: var(--esi2); }
+  .tag { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; margin-left: 6px; color: var(--muted); }
+  .empty { padding: 40px; text-align: center; color: var(--muted); }
+  .tablewrap { overflow-x: auto; }
+  #login { max-width: 360px; margin: 60px auto; padding: 24px; }
+  #login label { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
+  #login input { width: 100%; }
+  .err { color: var(--danger); min-height: 1.3em; margin: 10px 0 0; font-size: 14px; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); width: min(440px, 92vw); padding: 20px; }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog label { display: block; margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
+  dialog select, dialog textarea { width: 100%; }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+           padding: 10px 16px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; max-width: 90vw; }
+  #toast.show { opacity: 1; }
+  .only-mobile { display: none; }
+  @media (max-width: 720px) { .col-why, .col-complaint { display: none; } .only-mobile { display: block; } main { padding: 12px; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<section id="login" class="card" hidden>
+  <h1>TriageQ <span>staff sign-in</span></h1>
+  <form id="loginForm">
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <p class="err" id="loginErr" role="alert"></p>
+    <button class="primary" type="submit" style="width:100%">Sign in</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <h1>TriageQ <span>live queue</span></h1>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <span class="status" id="status" aria-live="polite"><span class="dot"></span><span id="statusText">connecting</span></span>
+      <span class="sub" id="who"></span>
+      <button id="logout">Sign out</button>
+    </div>
+  </header>
+  <main>
+    <div class="toolbar">
+      <label for="dept" class="sub">Department</label>
+      <select id="dept"></select>
+      <span class="spacer"></span>
+      <button class="primary" id="callNext">Call next patient</button>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="card tablewrap">
+      <table>
+        <thead><tr><th>#</th><th>Priority</th><th>Patient</th><th class="col-complaint">Complaint</th><th>Waiting</th><th class="col-why">Why this level</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty" hidden>No patients waiting.</div>
+    </div>
+  </main>
+</div>
+
+<dialog id="ovDialog">
+  <form method="dialog" id="ovForm">
+    <h2 style="margin:0 0 4px;font-size:17px">Change priority</h2>
+    <div class="sub" id="ovWho"></div>
+    <label for="ovLevel">New ESI level</label>
+    <select id="ovLevel"></select>
+    <label for="ovReason">Reason (required, recorded in the audit log)</label>
+    <textarea id="ovReason" rows="3" maxlength="300" required minlength="3"></textarea>
+    <p class="err" id="ovErr" role="alert"></p>
+    <div class="row">
+      <button type="button" id="ovCancel">Cancel</button>
+      <button class="primary" type="submit" id="ovSave">Save change</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const LEVELS = { 1: "Resuscitation", 2: "Emergent", 3: "Urgent", 4: "Less urgent", 5: "Non-urgent" };
+
+// The token lives only in memory (not localStorage), so it cannot be read by other scripts or
+// survive in the browser after the tab closes. Reloading the page means signing in again.
+let token = null, me = null, dept = "emergency";
+let ctl = null, retry = 0, retryTimer = null, snapshot = null, tick = null, overrideTarget = null;
+
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+  }
+  for (const kid of kids) n.append(kid);
+  return n;
+}
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3500);
+}
+function detailOf(body, fallback) {
+  const d = body && body.detail;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d)) return d.map((x) => x.msg).join("; ");
+  return fallback;
+}
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${token}` } });
+  if (res.status === 401) { signOut("Session expired. Please sign in again."); throw new Error("401"); }
+  return res;
+}
+
+/* ---------- auth ---------- */
+$("#loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("#loginErr").textContent = "";
+  const res = await fetch("/auth/login", { method: "POST",
+    body: new URLSearchParams({ username: $("#email").value, password: $("#password").value }) });
+  if (res.status === 429) {
+    const mins = Math.ceil((+res.headers.get("Retry-After") || 900) / 60);
+    $("#loginErr").textContent = `Too many attempts. Try again in about ${mins} min.`; return;
+  }
+  if (!res.ok) { $("#loginErr").textContent = "Incorrect email or password."; return; }
+  token = (await res.json()).access_token;
+  $("#password").value = "";
+  const who = await (await api("/auth/me")).json();
+  me = who; startApp();
+});
+$("#logout").addEventListener("click", () => signOut());
+function signOut(msg) {
+  token = me = snapshot = null; ctl && ctl.abort(); clearTimeout(retryTimer); clearInterval(tick);
+  $("#app").hidden = true; $("#login").hidden = false; $("#loginErr").textContent = msg || "";
+}
+
+/* ---------- app ---------- */
+async function startApp() {
+  $("#login").hidden = true; $("#app").hidden = false;
+  $("#who").textContent = `${me.full_name} · ${me.role}`;
+  $("#callNext").hidden = !["nurse", "doctor"].includes(me.role);
+  await loadDepartments(); connect();
+  clearInterval(tick); tick = setInterval(loadDepartments, 20000);
+}
+async function loadDepartments() {
+  if (!token) return;
+  const list = await (await api("/queues")).json();
+  const sel = $("#dept"); sel.replaceChildren();
+  for (const d of list) {
+    const o = el("option", { value: d.code, text: `${d.name} (${d.length})` });
+    if (d.code === dept) o.selected = true; sel.append(o);
+  }
+}
+$("#dept").addEventListener("change", (e) => { dept = e.target.value; snapshot = null; render(); connect(); });
+
+/* ---------- live stream (fetch + ReadableStream so we can send the Authorization header) ---------- */
+function setStatus(kind, text) { $("#status").className = `status ${kind}`; $("#statusText").textContent = text; }
+async function connect() {
+  clearTimeout(retryTimer); ctl && ctl.abort();
+  const mine = ctl = new AbortController();
+  setStatus("", "connecting");
+  try {
+    const res = await api(`/queues/${dept}/stream`, { signal: mine.signal });
+    if (!res.ok) throw new Error(res.status);
+    retry = 0; setStatus("live", "live");
+    const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf("\n\n")) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 2); }
+    }
+  } catch (e) { if (mine.signal.aborted || !token) return; }
+  if (mine.signal.aborted || !token) return;
+  setStatus("reconnecting", "reconnecting…");
+  retryTimer = setTimeout(connect, Math.min(1000 * 2 ** retry++, 10000));
+}
+function handle(block) {
+  const line = block.split("\n").find((l) => l.startsWith("data: "));
+  if (!line) return;
+  snapshot = JSON.parse(line.slice(6)); render();
+}
+
+/* ---------- rendering (textContent only: patient names/complaints are untrusted input) ---------- */
+function render() {
+  const rows = $("#rows"); rows.replaceChildren();
+  const entries = snapshot ? snapshot.entries : [];
+  $("#empty").hidden = entries.length > 0;
+  const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; let longest = 0;
+  for (const e of entries) {
+    counts[e.esi_level]++; longest = Math.max(longest, e.waiting_minutes);
+    const full = e.explanation || "";
+    // rules output looks like "ESI 2 (...) -> dept. Because: <reason>. Not recorded: a, b."
+    const m = full.match(/Because: (.*?)\.(?: Not recorded: .*)?$/);
+    const why = el("div", { class: "why", text: m ? m[1] : full, title: full });
+    if (e.source === "staff_override") why.append(el("span", { class: "tag", text: "override" }));
+    const btn = el("button", { text: "Change", "aria-label": `Change priority for ${e.patient_name}` });
+    btn.hidden = !["nurse", "doctor"].includes(me.role);
+    btn.addEventListener("click", () => openOverride(e));
+    rows.append(el("tr", {},
+      el("td", { class: "pos", text: e.position }),
+      el("td", {}, el("span", { class: `badge e${e.esi_level}`, text: `ESI ${e.esi_level}`, title: LEVELS[e.esi_level] })),
+      el("td", {}, el("div", { text: e.patient_name }), el("div", { class: "sub", text: e.uhid }),
+                   el("div", { class: "sub only-mobile", text: e.chief_complaint })),
+      el("td", { class: "col-complaint", text: e.chief_complaint }),
+      el("td", { class: e.waiting_minutes >= 60 ? "long" : "", text: `${e.waiting_minutes} min` }),
+      el("td", { class: "col-why" }, why),
+      el("td", {}, btn)));
+  }
+  const stats = $("#stats"); stats.replaceChildren();
+  const stat = (n, label) => el("div", { class: "card stat" }, el("b", { text: n }), el("small", { text: label }));
+  stats.append(stat(entries.length, "waiting"));
+  for (const l of [1, 2, 3, 4, 5]) if (counts[l]) stats.append(stat(counts[l], `ESI ${l}`));
+  if (entries.length) stats.append(stat(`${longest} min`, "longest wait"));
+}
+
+/* ---------- actions ---------- */
+$("#callNext").addEventListener("click", async () => {
+  const btn = $("#callNext"); btn.disabled = true;
+  try {
+    const res = await api(`/queues/${dept}/call-next`, { method: "POST" });
+    if (res.status === 204) toast("Queue is empty.");
+    else if (res.ok) { const v = await res.json(); toast(`Called ${v.patient_name} (ESI ${v.esi_level}) · waited ${v.waited_minutes} min`); }
+    else toast(detailOf(await res.json().catch(() => null), "Could not call next patient."));
+  } finally { btn.disabled = false; }
+});
+function openOverride(e) {
+  overrideTarget = e; $("#ovErr").textContent = ""; $("#ovReason").value = "";
+  $("#ovWho").textContent = `${e.patient_name} · currently ESI ${e.esi_level} (${LEVELS[e.esi_level]})`;
+  const sel = $("#ovLevel"); sel.replaceChildren();
+  for (const l of [1, 2, 3, 4, 5]) if (l !== e.esi_level) sel.append(el("option", { value: l, text: `ESI ${l} · ${LEVELS[l]}` }));
+  $("#ovDialog").showModal(); $("#ovReason").focus();
+}
+$("#ovCancel").addEventListener("click", () => $("#ovDialog").close());
+$("#ovForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); $("#ovErr").textContent = "";
+  const save = $("#ovSave"); save.disabled = true;
+  try {
+    const res = await api(`/visits/${overrideTarget.visit_id}/override`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ esi_level: +$("#ovLevel").value, reason: $("#ovReason").value.trim() }) });
+    const body = await res.json().catch(() => null);
+    if (!res.ok) { $("#ovErr").textContent = detailOf(body, "Could not change priority."); return; }
+    $("#ovDialog").close(); toast(`Priority changed to ESI ${body.new_level}`);
+  } finally { save.disabled = false; }
+});
+
+$("#login").hidden = false;
+</script>
+</body>
+</html>

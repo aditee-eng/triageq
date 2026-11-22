@@ -16,3 +16,8 @@ class Base(DeclarativeBase):
 async def get_session() -> AsyncIterator[AsyncSession]:
     async with SessionLocal() as session:
         yield session
+
+
+def get_session_factory() -> async_sessionmaker:
+    """Streams open short sessions per snapshot instead of holding one for the whole connection."""
+    return SessionLocal

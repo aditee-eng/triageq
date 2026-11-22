@@ -1,26 +1,23 @@
-import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import StreamingResponse
+from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
 from app import visit_service
-from app.db import get_session
+from app.db import get_session, get_session_factory
 from app.deps import require_role
-from app.models import Role, User, Visit
+from app.models import Department, Role, User
 from app.queue import QueueService
-from app.redis_client import get_queues
-from app.schemas import CalledVisit, QueueEntry, ReconcileOut
+from app.redis_client import get_queues, get_redis
+from app.schemas import CalledVisit, QueueEntry, QueueSummary, ReconcileOut
+from app.stream import queue_event_stream
 
 router = APIRouter(prefix="/queues", tags=["queues"])
 staff = require_role(Role.NURSE, Role.DOCTOR, Role.ADMIN)
 admin_only = require_role(Role.ADMIN)
-
-
-def _minutes_since(dt: datetime) -> int:
-    return max(0, int((datetime.now(timezone.utc).timestamp() - visit_service.epoch(dt)) // 60))
 
 
 async def _dept_or_404(session: AsyncSession, code: str):
@@ -28,6 +25,16 @@ async def _dept_or_404(session: AsyncSession, code: str):
     if dept is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown department")
     return dept
+
+
+@router.get("", response_model=list[QueueSummary])
+async def list_queues(
+    _user: User = Depends(staff),
+    session: AsyncSession = Depends(get_session),
+    queues: QueueService = Depends(get_queues),
+):
+    depts = (await session.execute(select(Department).order_by(Department.name))).scalars().all()
+    return [QueueSummary(code=d.code, name=d.name, length=await queues.length(d.code)) for d in depts]
 
 
 @router.get("/{dept_code}", response_model=list[QueueEntry])
@@ -39,31 +46,43 @@ async def view_queue(
     queues: QueueService = Depends(get_queues),
 ):
     dept = await _dept_or_404(session, dept_code)
-    ordered = await queues.list(dept.code, min(max(limit, 1), 500))
-    ids = [uuid.UUID(v) for v, _ in ordered]
-    visits = {
-        v.id: v
-        for v in (
-            await session.execute(
-                select(Visit)
-                .where(Visit.id.in_(ids))
-                .options(selectinload(Visit.assessments), selectinload(Visit.patient))
-            )
-        ).scalars()
-    }
-    out = []
-    for i, vid in enumerate(ids, start=1):
-        v = visits.get(vid)
-        if v is None:
-            continue
-        out.append(
-            QueueEntry(
-                position=i, visit_id=v.id, uhid=v.patient.uhid, patient_name=v.patient.full_name,
-                esi_level=visit_service.current_level(v), chief_complaint=v.chief_complaint,
-                waiting_minutes=_minutes_since(v.checked_in_at),
-            )
-        )
-    return out
+    return await visit_service.queue_entries(session, queues, dept.code, min(max(limit, 1), 500))
+
+
+@router.get("/{dept_code}/stream")
+async def stream_queue(
+    dept_code: str,
+    request: Request,
+    _user: User = Depends(staff),
+    session: AsyncSession = Depends(get_session),
+    redis: Redis = Depends(get_redis),
+    factory=Depends(get_session_factory),
+):
+    """Live queue over Server-Sent Events (one full snapshot per change)."""
+    code = (await _dept_or_404(session, dept_code)).code
+    await session.rollback()  # release this request's DB connection; the stream opens its own briefly
+
+    async def snapshot() -> dict:
+        async with factory() as s:
+            qs = QueueService(redis)
+            entries = await visit_service.queue_entries(s, qs, code, 200)
+            return {
+                "department": code,
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+                "length": await qs.length(code),
+                "entries": [e.model_dump(mode="json") for e in entries],
+            }
+
+    async def events():
+        async for chunk in queue_event_stream(redis, code, snapshot):
+            if await request.is_disconnected():
+                break
+            yield chunk
+
+    return StreamingResponse(
+        events(), media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.post("/{dept_code}/call-next", response_model=CalledVisit,
@@ -81,7 +100,7 @@ async def call_next(
     return CalledVisit(
         visit_id=visit.id, uhid=visit.patient.uhid, patient_name=visit.patient.full_name,
         esi_level=visit_service.current_level(visit), chief_complaint=visit.chief_complaint,
-        waited_minutes=_minutes_since(visit.checked_in_at),
+        waited_minutes=visit_service.minutes_since(visit.checked_in_at),
     )
 
 

@@ -1,14 +1,17 @@
 import logging
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 from fastapi import FastAPI, Response, status
+from fastapi.responses import FileResponse
 from sqlalchemy import text
 
 from app import visit_service
 from app.db import SessionLocal, engine
 from app.queue import QueueService
 from app.redis_client import redis_client
-from app.routers import auth, queues, users, visits
+from app.routers import audit, auth, queues, users, visits
 
 
 @asynccontextmanager
@@ -30,6 +33,15 @@ app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(visits.router)
 app.include_router(queues.router)
+app.include_router(audit.router)
+
+STATIC = Path(__file__).parent / "static"
+
+
+@app.get("/dashboard", include_in_schema=False)
+async def dashboard():
+    # The page itself holds no patient data; every API call it makes requires a login.
+    return FileResponse(STATIC / "dashboard.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/health")

@@ -24,7 +24,7 @@ Then open http://localhost:8000/health and http://localhost:8000/docs.
 - [x] 3. Auth (JWT, roles)
 - [x] 4. Triage rules engine
 - [x] 5. Redis queues with aging
-- [ ] 6. Realtime dashboard, overrides, audit log
+- [x] 6. Realtime dashboard, overrides, audit log
 - [ ] 7. LLM symptom extractor (optional module)
 - [ ] 8. Load test, eval, architecture diagram
 
@@ -103,3 +103,27 @@ cannot lock a victim out of their own account from elsewhere. Fails open if Redi
 Verified end to end on real Postgres + Redis: 40 simultaneous `call-next` calls on 25 waiting
 patients served 25 unique patients with 0 errors; a wiped Redis was rebuilt in the identical order.
 Run the tests against real Redis with `REDIS_TEST_URL=redis://localhost:6379/15 pytest`.
+
+## Live dashboard, overrides, audit (step 6)
+
+Open **http://localhost:8000/dashboard**, sign in as staff, pick a department, and watch the queue update live.
+
+**Live updates (SSE over Redis pub/sub).** Every check-in, call-next, override and reconcile publishes a tiny
+"changed" message on `events:<department>`. Each open dashboard (`GET /queues/{dept}/stream`) is subscribed
+and receives a full snapshot per change, plus a refresh every 15 s so waiting times tick. Because it goes
+through Redis, it works across multiple API processes. Subscribe happens *before* the first snapshot so no
+change is missed, bursts are collapsed into one snapshot, and subscriptions are released on disconnect.
+The page uses `fetch` streaming (not `EventSource`) so the JWT goes in the `Authorization` header, never in a URL.
+
+**Priority override (`POST /visits/{id}/override`).** Nurse or doctor changes a waiting patient's ESI level.
+- A reason is mandatory; the change is a *new* assessment row (history is never edited) and is audited.
+- The patient keeps their original arrival time, so someone who already waited does not lose their place.
+- Escalating to ESI 1-2 moves the patient to the emergency queue.
+- Safety rule: a nurse cannot lower an ESI 1-2 patient below ESI 3; a doctor must.
+- A conditional `UPDATE ... WHERE status='waiting'` makes an override and a simultaneous call-next safe.
+
+**Audit.** `GET /audit` (admin, filterable, newest first) and `GET /visits/{id}/history` (every triage decision for a visit).
+There are no write endpoints for audit entries.
+
+**Security notes.** Patient names and complaints are untrusted input, so the dashboard renders them with
+`textContent` only (tested with an `<img onerror>` payload). The access token is kept in memory, not `localStorage`.

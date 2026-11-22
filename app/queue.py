@@ -12,7 +12,12 @@ ones: ESI 4 overtakes a fresh ESI 3 once it has waited 60 min longer, ESI 5 over
 ESI 4 after 60 more. ESI 1 and 2 get head starts of years, so they are never overtaken.
 Scores never change as time passes, so there is no re-ranking worker and no race with one.
 """
+import logging
+
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
+
+log = logging.getLogger(__name__)
 
 HEAD_START: dict[int, int] = {
     1: 300_000_000,  # ~9.5 years: strict priority
@@ -25,6 +30,10 @@ HEAD_START: dict[int, int] = {
 
 def queue_key(dept_code: str) -> str:
     return f"queue:{dept_code}"
+
+
+def channel_for(dept_code: str) -> str:
+    return f"events:{dept_code}"
 
 
 def score_for(esi_level: int, checked_in_epoch: float) -> float:
@@ -69,3 +78,10 @@ class QueueService:
 
     async def members(self, dept: str) -> set[str]:
         return set(await self.r.zrange(queue_key(dept), 0, -1))
+
+    async def notify(self, dept: str) -> None:
+        """Tell live dashboards the queue changed. Best effort: never fails the real operation."""
+        try:
+            await self.r.publish(channel_for(dept), "changed")
+        except RedisError:
+            log.warning("could not publish queue change for %s", dept)

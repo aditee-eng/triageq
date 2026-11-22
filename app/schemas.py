@@ -28,7 +28,7 @@ class UserOut(BaseModel):
 
 
 # ---------- check-in and queues ----------
-from datetime import date  # noqa: E402
+from datetime import date, datetime  # noqa: E402
 
 from app.models import Sex  # noqa: E402
 from app.triage import Avpu  # noqa: E402
@@ -79,6 +79,8 @@ class QueueEntry(BaseModel):
     esi_level: int
     chief_complaint: str
     waiting_minutes: int
+    explanation: str | None = None  # why this level (rules output, or the staff override reason)
+    source: str = "rules"  # rules | llm_assisted | staff_override
 
 
 class CalledVisit(BaseModel):
@@ -93,3 +95,41 @@ class CalledVisit(BaseModel):
 class ReconcileOut(BaseModel):
     added: int
     removed: int
+
+
+class OverrideIn(BaseModel):
+    esi_level: int = Field(ge=1, le=5)
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class OverrideOut(BaseModel):
+    visit_id: uuid.UUID
+    old_level: int
+    new_level: int
+    department: str
+
+
+class QueueSummary(BaseModel):
+    code: str
+    name: str
+    length: int
+
+
+class AssessmentOut(BaseModel):
+    esi_level: int
+    source: str
+    explanation: str | None
+    created_by: uuid.UUID | None
+    created_at: datetime
+
+
+class AuditOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_id: uuid.UUID | None
+    action: str
+    entity_type: str
+    entity_id: str
+    payload: dict | None
+    created_at: datetime
