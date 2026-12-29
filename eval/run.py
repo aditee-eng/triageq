@@ -1,7 +1,8 @@
-"""Score the extractor on eval/complaints.jsonl. Run from the repo root: python -m eval.run"""
+"""Score the extractor on eval/complaints.jsonl. From the repo root: python -m eval.run [file]"""
 import asyncio
 import json
 import os
+import sys
 from pathlib import Path
 
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite://")  # settings need these; unused here
@@ -29,7 +30,7 @@ def score(results: list[tuple[str, set[str], set[str]]]) -> dict:
 
 
 async def main() -> None:
-    lines = Path("eval/complaints.jsonl").read_text().splitlines()
+    lines = Path(sys.argv[1] if len(sys.argv) > 1 else "eval/complaints.jsonl").read_text().splitlines()
     results, failed = [], 0
     for case in map(json.loads, lines):
         for attempt in range(3):
@@ -55,6 +56,10 @@ async def main() -> None:
     print(f"urgent symptoms missed: {len(s['urgent_missed'])}")
     for text, code in s["urgent_missed"]:
         print(f"  {code}: {text}")
+    print("all mistakes:")
+    for text, expected, predicted in results:
+        if expected != predicted:
+            print(f"  {text}\n    missed {sorted(expected - predicted)} extra {sorted(predicted - expected)}")
 
 
 if __name__ == "__main__":
