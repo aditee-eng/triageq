@@ -88,7 +88,8 @@ fails the patient is put back with the original score.
 
 **Survives Redis loss.** Check-in commits to Postgres first, then enqueues. If Redis is down the visit
 is still saved. `reconcile` (run on startup and at `POST /queues/admin/reconcile`) rebuilds Redis from
-Postgres: idempotent and safe while live.
+Postgres: idempotent and safe while live. It also runs every 10 s (`RECONCILE_INTERVAL_SECONDS`), so a
+Redis restart under a running API is repaired within about that time.
 
 **Login brute-force protection.** Redis counters per (email, IP), per IP and per email, so an attacker
 cannot lock a victim out of their own account from elsewhere. Fails open if Redis is down.

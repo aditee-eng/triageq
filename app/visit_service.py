@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from redis.exceptions import RedisError
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -20,7 +21,7 @@ from app.models import (
     VisitStatus,
 )
 from app.queue import QueueService, score_for
-from app.schemas import CheckInIn, CheckInOut, OverrideIn, OverrideOut, QueueEntry
+from app.schemas import CheckInIn, CheckInOut, OverrideIn, OverrideOut, PatientIn, QueueEntry
 from app.triage import PatientInput, Vitals, triage
 
 log = logging.getLogger(__name__)
@@ -57,24 +58,37 @@ async def get_department(session: AsyncSession, code: str) -> Department | None:
     return (await session.execute(select(Department).where(Department.code == code))).scalar_one_or_none()
 
 
+async def get_or_create_patient(session: AsyncSession, data: PatientIn) -> Patient:
+    """An existing UHID keeps its stored demographics. Must be the first write of the
+    transaction: losing a race to create the same UHID rolls the session back."""
+    by_uhid = select(Patient).where(Patient.uhid == data.uhid)
+    patient = (await session.execute(by_uhid)).scalar_one_or_none()
+    if patient is not None:
+        return patient
+    patient = Patient(**data.model_dump())
+    session.add(patient)
+    try:
+        await session.flush()
+    except IntegrityError:
+        await session.rollback()
+        patient = (await session.execute(by_uhid)).scalar_one_or_none()
+        if patient is None:  # some other constraint failed
+            raise
+    return patient
+
+
 async def check_in(session: AsyncSession, queues: QueueService, body: CheckInIn, actor: User) -> CheckInOut:
     now = datetime.now(timezone.utc)
+    actor_id = actor.id  # read now: a rollback below expires loaded ORM objects
     age = (now.date() - body.patient.date_of_birth).days / 365.25
     result = triage(
         PatientInput(age, tuple(body.symptoms), Vitals(**body.vitals.model_dump()), body.pain_score)
     )  # raises TriageInputError on impossible input
 
+    patient = await get_or_create_patient(session, body.patient)
     dept = await get_department(session, result.department)
     if dept is None:
         raise RuntimeError(f"department '{result.department}' is not seeded")
-
-    patient = (
-        await session.execute(select(Patient).where(Patient.uhid == body.patient.uhid))
-    ).scalar_one_or_none()
-    if patient is None:  # an existing UHID keeps its stored demographics
-        patient = Patient(**body.patient.model_dump())
-        session.add(patient)
-        await session.flush()
 
     visit = Visit(
         patient_id=patient.id,
@@ -93,13 +107,13 @@ async def check_in(session: AsyncSession, queues: QueueService, body: CheckInIn,
             symptoms=list(body.symptoms),
             red_flags=list(result.red_flags),
             explanation=result.explanation,
-            created_by=actor.id,
+            created_by=actor_id,
             created_at=now,
         )
     )
     session.add(
         AuditLog(
-            actor_id=actor.id,
+            actor_id=actor_id,
             action="visit.check_in",
             entity_type="visit",
             entity_id=str(visit.id),
@@ -138,7 +152,7 @@ async def call_next(session: AsyncSession, queues: QueueService, dept: Departmen
     """
     # copy plain values now: session.rollback() expires loaded ORM objects, and touching an
     # expired attribute in async code triggers a lazy load that fails (MissingGreenlet)
-    dept_code, caller_id = dept.code, caller.id
+    dept_code, dept_id, caller_id = dept.code, dept.id, caller.id
     while True:
         popped = await queues.pop_next(dept_code)
         if popped is None:
@@ -147,7 +161,11 @@ async def call_next(session: AsyncSession, queues: QueueService, dept: Departmen
         try:
             res = await session.execute(
                 update(Visit)
-                .where(Visit.id == uuid.UUID(visit_id), Visit.status == VisitStatus.WAITING)
+                .where(
+                    Visit.id == uuid.UUID(visit_id),
+                    Visit.status == VisitStatus.WAITING,
+                    Visit.department_id == dept_id,  # not moved by an override
+                )
                 .values(status=VisitStatus.CALLED, called_at=datetime.now(timezone.utc), called_by=caller_id)
             )
             if res.rowcount == 0:  # stale entry (cancelled, already called): drop it, try the next
