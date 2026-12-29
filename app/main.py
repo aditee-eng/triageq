@@ -1,5 +1,6 @@
+import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from pathlib import Path
 
@@ -8,22 +9,49 @@ from fastapi.responses import FileResponse
 from sqlalchemy import text
 
 from app import visit_service
+from app.config import settings
 from app.db import SessionLocal, engine
 from app.queue import QueueService
 from app.redis_client import redis_client
 from app.routers import audit, auth, queues, users, visits
 
 
+log = logging.getLogger(__name__)
+
+
+async def reconcile_once(session_factory, redis) -> dict[str, int]:
+    async with session_factory() as session:
+        return await visit_service.reconcile(session, QueueService(redis))
+
+
+async def reconcile_forever(session_factory, redis, interval: float) -> None:
+    """Redis can restart empty, or miss a write, while the API keeps running. Reconcile is
+    idempotent, so repeating it bounds how long a waiting patient can be out of the queue."""
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            stats = await reconcile_once(session_factory, redis)
+            if any(stats.values()):
+                log.warning("queue repaired: %s", stats)
+        except Exception:
+            log.exception("periodic reconcile failed; retrying in %ss", interval)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Redis may have restarted empty: rebuild queues from Postgres before serving traffic
     try:
-        async with SessionLocal() as session:
-            stats = await visit_service.reconcile(session, QueueService(redis_client))
-        logging.getLogger(__name__).info("queue reconcile on startup: %s", stats)
+        stats = await reconcile_once(SessionLocal, redis_client)
+        log.info("queue reconcile on startup: %s", stats)
     except Exception:
-        logging.getLogger(__name__).exception("startup reconcile failed; run POST /queues/admin/reconcile")
+        log.exception("startup reconcile failed; will retry")
+    task = asyncio.create_task(
+        reconcile_forever(SessionLocal, redis_client, settings.reconcile_interval_seconds)
+    )
     yield
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
     await redis_client.aclose()
     await engine.dispose()
 
