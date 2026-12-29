@@ -32,6 +32,10 @@ async def test_bad_replies_become_unavailable(content, status):
         await extractor.extract("x", fake_model(content, status))
 
 
+def test_every_urgent_symptom_has_a_description():
+    assert set(extractor.HINTS) == {s.code for s in extractor.CATALOG.values() if s.level}
+
+
 async def test_no_key_is_unavailable(monkeypatch):
     monkeypatch.setattr(settings, "groq_api_key", None)
     with pytest.raises(extractor.ExtractorUnavailable):
