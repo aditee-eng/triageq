@@ -46,6 +46,7 @@ async def extract(complaint: str, client: httpx.AsyncClient | None = None) -> li
         if not isinstance(codes, list):
             raise ValueError("symptoms is not a list")
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as e:
-        raise ExtractorUnavailable(type(e).__name__) from e
+        reason = f"HTTP {e.response.status_code}" if isinstance(e, httpx.HTTPStatusError) else type(e).__name__
+        raise ExtractorUnavailable(reason) from e
     # never trust the model: drop anything outside the catalogue, and repeats
     return list(dict.fromkeys(c for c in codes if isinstance(c, str) and c in CATALOG))

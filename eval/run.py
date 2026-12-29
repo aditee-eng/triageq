@@ -36,6 +36,8 @@ async def main() -> None:
             try:
                 predicted = await extract(case["complaint"])
             except ExtractorUnavailable as e:
+                if str(e) in ("HTTP 401", "HTTP 403"):
+                    raise SystemExit(f"Groq rejected the API key ({e}). Nothing was scored.")
                 if attempt == 2:
                     failed += 1
                     print(f"FAILED ({e}): {case['complaint']}")
