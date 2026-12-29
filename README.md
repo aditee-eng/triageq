@@ -73,6 +73,20 @@ Output: ESI level 1-5, department, every rule that fired, red flags, missing inf
 python -c "from app.triage import *; print(triage(PatientInput(50, ('chest_pain',))).explanation)"
 ```
 
+## Symptom suggestions (optional)
+
+`POST /triage/suggest-symptoms` turns a free-text complaint into catalogue symptoms. **The model
+suggests, a nurse confirms, the rules decide.** It saves nothing. With no `GROQ_API_KEY`, or if the
+model fails, it returns `available: false` and symptoms are picked by hand.
+
+The complaint text is sent to Groq, so use made-up data only unless that has been approved.
+
+### Evaluation
+
+`python -m eval.run` scores the model on the made-up complaints in `eval/complaints.jsonl` (needs
+`GROQ_API_KEY`). It reports precision, recall and every missed urgent (ESI 1-2) symptom. The examples
+are not real patients or clinically reviewed, and no result is recorded here yet.
+
 ## Queues (`app/queue.py`, `app/visit_service.py`)
 
 Postgres is the source of truth. Redis holds only the ordering, one sorted set per department.

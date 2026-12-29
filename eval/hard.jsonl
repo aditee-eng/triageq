@@ -1,0 +1,50 @@
+{"complaint": "ajeeb sa lag raha hai, samajh nahi aa raha kya hua hai", "symptoms": []}
+{"complaint": "tabiyat theek nahi hai do din se", "symptoms": []}
+{"complaint": "seeney me bhaari pan jaise koi baitha ho, baayein haath tak ja raha hai", "symptoms": ["chest_pain"]}
+{"complaint": "chst pian snce mrning, swetting alot", "symptoms": ["chest_pain"]}
+{"complaint": "haath pair thande pad gaye aur chaati jakad gayi hai", "symptoms": ["chest_pain"]}
+{"complaint": "sans phul rahi h 2 kadam chalte hi", "symptoms": ["breathing_difficulty"]}
+{"complaint": "inhaler liya phir bhi seeti jaisi awaaz aa rahi hai aur dam ghut raha hai", "symptoms": ["breathing_difficulty"]}
+{"complaint": "subah se mummy ka muh tedha ho gaya hai", "symptoms": ["stroke_signs"]}
+{"complaint": "dadaji ki zubaan ladkhada rahi hai aur haath se cup gir gaya", "symptoms": ["stroke_signs"]}
+{"complaint": "hila rahe hain par uth hi nahi rahe", "symptoms": ["unresponsive"]}
+{"complaint": "saans band ho gayi hai uski", "symptoms": ["respiratory_arrest"]}
+{"complaint": "sikka nigal liya bachche ne, ab neela pad raha hai aur saans nahi le pa raha", "symptoms": ["choking"]}
+{"complaint": "poora badan akad ke jhatke kha raha hai abhi", "symptoms": ["active_seizure"]}
+{"complaint": "kaanch se jaangh kat gayi, kapda poora bhar gaya phir bhi nahi ruk raha", "symptoms": ["severe_bleeding"]}
+{"complaint": "injection lagte hi poore sharir pe chakatte, gala band ho raha hai", "symptoms": ["anaphylaxis"]}
+{"complaint": "papa ko pata nahi aaj kaunsa saal hai, ghar ko pehchaan nahi rahe", "symptoms": ["altered_mental_status"]}
+{"complaint": "sab khatam kar dena chahta hoon, ab aur nahi hota", "symptoms": ["suicidal_ideation"]}
+{"complaint": "bachche ne phenyl pee liya", "symptoms": ["overdose_poisoning"]}
+{"complaint": "seedhi se giri, sir takraya, do minute tak aankhein band rahi", "symptoms": ["head_injury_loc"]}
+{"complaint": "7 mahine ka garbh hai aur pet mein bahut tez dard uth raha hai", "symptoms": ["pregnancy_bleeding"]}
+{"complaint": "achanak sar mein bijli jaisa bhayankar dard, aisa kabhi nahi hua", "symptoms": ["sudden_severe_headache"]}
+{"complaint": "naabhi ke paas marod uth rahi hai", "symptoms": ["abdominal_pain"]}
+{"complaint": "badan tap raha hai aur thand lag rahi hai", "symptoms": ["fever"]}
+{"complaint": "jo bhi khata hoon bahar aa jata hai", "symptoms": ["vomiting_diarrhea"]}
+{"complaint": "pet kharab, subah se 6 baar toilet ja chuka", "symptoms": ["vomiting_diarrhea"]}
+{"complaint": "khade hote hi aankhon ke aage andhera aa jata hai", "symptoms": ["dizziness"]}
+{"complaint": "dhadkan bekaabu si lagti hai", "symptoms": ["palpitations"]}
+{"complaint": "gir gayi thi, ab kalai hil hi nahi rahi aur tedhi dikh rahi hai", "symptoms": ["suspected_fracture"]}
+{"complaint": "seedhi utarte takhna mud gaya", "symptoms": ["limb_injury"]}
+{"complaint": "jhukne par kamar pakad leti hai", "symptoms": ["back_pain"]}
+{"complaint": "blade se ungli gehri kat gayi, khula hua ghaav hai", "symptoms": ["laceration"]}
+{"complaint": "raat bhar khaansta rehta hoon", "symptoms": ["cough"]}
+{"complaint": "baar baar toilet aata hai aur jalta hai", "symptoms": ["urinary_symptoms"]}
+{"complaint": "dil ghabrata hai, neend nahi aati, exam ka bahut stress hai", "symptoms": ["anxiety"]}
+{"complaint": "nigalne mein kaanta sa chubhta hai", "symptoms": ["sore_throat"]}
+{"complaint": "kaan se paani aa raha hai aur dukh raha hai", "symptoms": ["ear_pain"]}
+{"complaint": "aankh laal ho gayi hai aur chubh rahi hai", "symptoms": ["eye_irritation"]}
+{"complaint": "poori peeth pe khujli wale chakatte", "symptoms": ["rash"]}
+{"complaint": "thoda sa sir bhaari hai", "symptoms": ["mild_headache"]}
+{"complaint": "bukhaar to utar gaya, ab sirf khaansi bachi hai", "symptoms": ["cough"]}
+{"complaint": "na ulti hui na dast, bas pet dard", "symptoms": ["abdominal_pain"]}
+{"complaint": "pichle mahine haddi tooti thi, plaster katwane aaya hoon", "symptoms": []}
+{"complaint": "mere bhai ko kal bukhar tha, mujhe bas khujli wale daane hain", "symptoms": ["rash"]}
+{"complaint": "chot nahi lagi, khoon nahi nikla, bas ghutna sooj gaya", "symptoms": ["limb_injury"]}
+{"complaint": "heart attack ka dar lagta hai par abhi koi dard nahi, bas ghabrahat", "symptoms": ["anxiety"]}
+{"complaint": "BP ki dawai khatam ho gayi, likhwani hai", "symptoms": []}
+{"complaint": "pehle chakkar aaya, phir behosh ho gaya tha, ab theek hoon bas ulti jaisa lag raha", "symptoms": ["dizziness", "vomiting_diarrhea"]}
+{"complaint": "tez bukhar, baar baar ulti aur bacha ab pehchaan nahi raha", "symptoms": ["fever", "vomiting_diarrhea", "altered_mental_status"]}
+{"complaint": "gir ke haath toota lagta hai aur maathe se khoon tapak raha hai", "symptoms": ["suspected_fracture", "laceration"]}
+{"complaint": "kal raat se khaansi, bukhar aur ab saans lene mein takleef", "symptoms": ["cough", "fever", "breathing_difficulty"]}

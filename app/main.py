@@ -13,7 +13,7 @@ from app.config import settings
 from app.db import SessionLocal, engine
 from app.queue import QueueService
 from app.redis_client import redis_client
-from app.routers import audit, auth, queues, users, visits
+from app.routers import audit, auth, queues, triage, users, visits
 
 
 log = logging.getLogger(__name__)
@@ -62,6 +62,7 @@ app.include_router(users.router)
 app.include_router(visits.router)
 app.include_router(queues.router)
 app.include_router(audit.router)
+app.include_router(triage.router)
 
 STATIC = Path(__file__).parent / "static"
 
