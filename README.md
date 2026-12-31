@@ -85,7 +85,21 @@ The complaint text is sent to Groq, so use made-up data only unless that has bee
 
 `python -m eval.run` scores the model on the made-up complaints in `eval/complaints.jsonl` (needs
 `GROQ_API_KEY`). It reports precision, recall and every missed urgent (ESI 1-2) symptom. The examples
-are not real patients or clinically reviewed, and no result is recorded here yet.
+are not real patients or clinically reviewed.
+
+Results with `openai/gpt-oss-120b`, one run each, December 2026. "Old" is the prompt before urgent
+symptoms were given descriptions.
+
+| Set | Prompt | Precision | Recall | Urgent symptoms missed |
+|---|---|---|---|---|
+| Hard (50) | old | 85.5% | 90.4% | 4 |
+| Hard (50) | new | 84.2% | 92.3% | 3 |
+| Fresh (22) | old | 73.7% | 87.5% | 2 |
+| Fresh (22) | new | 83.3% | 93.8% | 1 |
+
+The sets are small and AI-written, so these differences are not conclusive. The new descriptions were
+written after seeing the hard set's misses. The model still misses urgent cases, including slurred
+speech (stroke), not waking up, and severe pain in pregnancy.
 
 ## Queues (`app/queue.py`, `app/visit_service.py`)
 
